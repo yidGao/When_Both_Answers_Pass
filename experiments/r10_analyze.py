@@ -5,6 +5,7 @@ from pathlib import Path
 from collections import Counter
 import csv,json,sys
 import numpy as np
+from reading_splits import exclusions
 from r8_eval import read,label,identity,MS,weights
 OPS=['raw','shared','contrast','full','equal_shared','equal_contrast','half_shared','half_contrast',
      'minus_shared','minus_contrast','sham','rms_shared','rms_contrast']
@@ -22,9 +23,7 @@ def student_audit():
     gen=[read('gen10_'+k) for k in ('q15','m7')]
     assert identity(gen[0])==identity(gen[1])
     assert len(gen[0])==len({r['digest'] for r in gen[0]})==1152
-    prior=set()
-    for key in ('patch6_q3_0_256','render6_q3_0_160','panel7_q3_0_448','gen8_q15'):
-        prior.update(r['digest'] for r in read(key))
+    prior=exclusions(1)
     assert not prior.intersection(r['digest'] for r in gen[0])
     assert Counter((r['task'],r['label']) for r in gen[0])=={('n',j):192 for j in range(3)}|{('b',j):288 for j in range(2)}
     entries=[];opposed=[]

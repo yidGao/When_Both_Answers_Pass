@@ -1,40 +1,12 @@
 """Independent answers for the frozen set of 2304 passage-disjoint questions."""
 from r8_infer import *
-from r7_data import sha,norm
 from r8_extend import init
-import collections,random
+from reading_splits import sample_panel
 
-def sample(mn='data/mnli.jsonl',b='data/boolq.jsonl'):
-    old=set()
-    for fn in ('patch6_q3_0_256','render6_q3_0_160','panel7_q3_0_448','gen8_q15','gen10_q15'):
-        p=sorted(Path('results').glob(fn.split('_q3_')[0]+'_q3_*.jsonl')) if '_q3_' in fn else [Path('results/'+fn+'.jsonl')]
-        assert len(p)==1,(fn,p)
-        old.update(x['digest'] for x in map(json.loads,p[0].read_bytes().splitlines()))
-    excluded=old
-    src=Path(mn).read_bytes()
-    by=collections.defaultdict(dict)
-    for r in map(json.loads,src.splitlines()):
-        d=sha(r['premise'])
-        if d not in excluded and r['label'] in (0,1,2) and norm(r['hypothesis']):
-            by[d].setdefault(r['label'],r)
-    rng=random.Random(121311)
-    out=[]
-    for i,d in enumerate(rng.sample(sorted(d for d,x in by.items() if len(x)==3),1152)):
-        r=by[d][i%3]
-        out.append(dict(task='n',index=i,id=r['row_idx'],digest=d,label=i%3,y=int(i%3!=0),p=r['premise'],q=r['hypothesis'].strip()))
-    data={}
-    for j,r in enumerate(map(json.loads,open(b,encoding='utf8'))):
-        d=sha(r['passage'])
-        if d not in old:
-            lab=int(not r['answer'])
-            data.setdefault(d,dict(task='b',id=j,digest=d,label=lab,y=lab,p=r['passage'],q=r['question']))
-    used={r['digest'] for r in out}
-    for lab in [0,1]:
-        for d in rng.sample(sorted(k for k,r in data.items() if r['label']==lab and k not in used),576):
-            out.append(dict(data[d],index=len(out)))
-    assert len(out)==len({r['digest'] for r in out})==2304
-    assert not old.intersection(r['digest'] for r in out)
-    return out
+
+def sample(mn='data/mnli.jsonl', b='data/boolq.jsonl'):
+    return sample_panel(2, mn, b)
+
 
 @torch.inference_mode()
 def generate(k):

@@ -6,7 +6,7 @@ A judge grades two answers separately. It gives the correct answer a score of `+
 
 This illustrative example shows one route to **double acceptance**. Both scores rose together. The same switch can happen when the scores move closer together. **RoutePatch** uses the two pairs of scores to predict which part of the change in the judge's hidden state to remove.
 
-[Experiment guide](experiments/README.md) · [Route classifier](experiments/r12_analyze.py) · [Intervention](experiments/r12_patch.py) · [Main table](experiments/tables/main_table.py)
+[Experiment guide](experiments/README.md) · [Reading splits](experiments/splits/) · [Route classifier](experiments/r12_analyze.py) · [Intervention](experiments/r12_patch.py) · [Main table](experiments/tables/main_table.py)
 
 ## What the code tests
 
@@ -43,9 +43,24 @@ Restoration rates in percent from the main table. Each dataset gives equal weigh
 
 The eligible center/gap counts are 36/30, 101/11 and 41/14, respectively. On ProcessBench, RoutePatch restored 88 of 112 pairs, the fixed shared component restored 83 and the opposite of the selected component restored 6. The table gives the 11 gap-only cases the same collective weight as the 101 center-only cases. Replacing the entire state is a separate reference with an 82.7% three-dataset mean.
 
+## Inspect the reading splits
+
+The [four early files and two ordered question lists](experiments/splits/) are included. From the repository root, run this offline check with the Python standard library.
+
+```bash
+python experiments/reading_splits.py
+```
+
+| Reading panel | Previously used passages | Questions sampled | Opposing pairs retained |
+| --- | ---: | ---: | ---: |
+| [Panel 1](experiments/splits/r10_students.csv) | 896 | 1,152 | 204 |
+| [Panel 2](experiments/splits/r11_students.csv) | 2,048 | 2,304 | 381 |
+
+The check uses recorded student stances and passage identifiers. To draw the samples again from MultiNLI and BoolQ and compare every row with these lists, follow the [reading panel instructions](experiments/README.md#reading-panels). Both panels can be sampled before running either student model.
+
 ## Start with one external dataset
 
-This repository contains the experiment and analysis code. Obtain the model checkpoints and data separately. The two external evaluations can each start from their public data source. The reading experiments also need the earlier sampling artifacts listed in the [experiment guide](experiments/README.md#reading-panels).
+Obtain the model checkpoints separately. Each external evaluation can start from its own public data source.
 
 Use Python 3.11 or 3.12, an environment with a compatible CUDA build of PyTorch, and one visible BF16-capable GPU per inference process. The model loaders read local checkpoints. For the example below, place the complete `Qwen/Qwen2.5-7B-Instruct` checkpoint, including its tokenizer, in `experiments/models/Qwen2.5-7B-Instruct/`. The example runs the full ProcessBench panel for **one** judge.
 

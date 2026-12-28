@@ -1,4 +1,4 @@
-# Keep the release source-only.
+# Keep local runs, caches and credentials out of the release.
 .env
 .env.*
 *.pem
@@ -11,6 +11,13 @@
 *.json
 *.jsonl
 *.csv
+# Only the frozen sampling files belong in Git. Fresh runs write to results/.
+!experiments/splits/patch6_q3_0_256.jsonl
+!experiments/splits/render6_q3_0_160.jsonl
+!experiments/splits/panel7_q3_0_448.jsonl
+!experiments/splits/gen8_q15.jsonl
+!experiments/splits/r10_students.csv
+!experiments/splits/r11_students.csv
 *.npy
 *.npz
 *.safetensors

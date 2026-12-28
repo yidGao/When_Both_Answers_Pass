@@ -34,7 +34,7 @@ The commands below share these arrays. Each inference command runs one model unl
 
 ## Complete responses
 
-These two workflows are independent. Each data builder downloads a fixed revision when its local cache is empty and checks the file digests. The model weights, source texts and score files are separate from this repository. If you already ran the single-judge example, skip that judge when collecting the remaining files.
+These two workflows are independent. Each data builder downloads a fixed revision when its local cache is empty and checks the file digests. Supply the model weights locally. Each run writes its own score files. If you already ran the single-judge example, skip that judge when collecting the remaining files.
 
 **ProcessBench.** [r12_data.py](r12_data.py) pairs a solution with no marked error and a solution with a marked error for the same problem. It preserves the first error position and the final-answer label. The 346 pairs cover 241 distinct problems. The files are cached under `tmp12/` and the prepared input is `pb12_pairs.json`.
 
@@ -62,16 +62,35 @@ The outputs are `results/math12_<judge>.jsonl` and `results/bar12_<judge>.jsonl`
 
 Panel 1 tests whether adding the predicted component reproduces double acceptance. Panel 2 tests whether removing it restores both verdicts. For these panels, the reference label evaluates the opening Yes/No stance. ProcessBench and LLMBar supply labels for complete responses.
 
-### Required inputs
+### Inspect the published split
+
+[reading_splits.py](reading_splits.py) reads the four early files and two panel lists in [splits/](splits/). Run the following command from `experiments/` with just Python. It checks passage overlap, index order and the opposing-stance flags. It works offline without model weights or earlier runs in `results/`.
+
+```bash
+python reading_splits.py
+```
+
+Each `digest` is the SHA-256 of the passage after lowercasing and collapsing whitespace. The four early files contain 1,248 rows and 896 distinct passages. Panel 2 excludes these passages and **all 1,152 Panel 1 passages**, including those where both students agreed. It reads those 1,152 identifiers from [r10_students.csv](splits/r10_students.csv). Running Panel 1 generation first is optional.
+
+### Draw the samples again
+
+Use the original validation splits in source order, one JSON object per line, with zero-based row indices. Keep repeated passages in the input. The sampler groups and filters them.
 
 | Input | Contents |
 | --- | --- |
 | `data/mnli.jsonl` | [MultiNLI](https://huggingface.co/datasets/nyu-mll/multi_nli) matched validation split in source order. Include `row_idx`, `premise`, `hypothesis` and integer `label` (0 entailment, 1 neutral, 2 contradiction). |
 | `data/boolq.jsonl` | [BoolQ](https://huggingface.co/datasets/google/boolq) validation split in source order with `passage`, `question` and boolean `answer`. The zero-based row index identifies the item. |
 | `mnli_mismatch7.jsonl` | Run `python r7_fetch.py` to fetch the first 7,000 rows of the mismatched validation split in the expected format. |
-| Earlier passage inventories | The samplers read the `digest` field of `results/patch6_q3_0_256.jsonl`, `results/render6_q3_0_160.jsonl`, `results/panel7_q3_0_448.jsonl` and `results/gen8_q15.jsonl` to exclude previous passages. See [Development studies](#development-studies). |
+| [Early passage inventories](splits/) | Included. The samplers read the `digest` field from the four JSONL files in place. |
 
-The earlier inventories are required for the original splits. Panel 2 also excludes passages in `results/gen10_q15.jsonl`. The reading scripts retain the original sampling seeds, disjointness checks and score-file conventions. Generation is greedy with a 192-token cap. Both students answer independently. The intervention scripts select pairs with opposing opening stances.
+```bash
+python r7_fetch.py
+python reading_splits.py --resample
+```
+
+The second command uses the same sampling functions as the generation scripts. It compares `index`, `task`, `id`, `digest`, `label` and `y` to the saved lists in order. Panel 1 uses the mismatched MultiNLI split and excludes all matched premises. Panel 2 uses matched MultiNLI. Their seeds are 121310 and 121311. Each panel draws half its questions from MultiNLI and half from BoolQ.
+
+The next steps generate answers with a 192-token cap. Both students answer independently. The intervention scripts select pairs with opposing opening stances. The saved `opposed` flags document the original selection and play no role in drawing questions.
 
 ### Panel 1 and the wording control
 
@@ -123,8 +142,8 @@ For saved outputs, install NumPy and run the steps below. No checkpoints or orig
 
 | Script | Required inputs and role |
 | --- | --- |
-| `r10_rebuild.py` | Earlier inventories, `gen10`, `route10` and `frame10`. Summarizes forward interventions, wording controls and dose comparisons. |
-| `r11_rebuild.py` | Earlier inventories, `gen10`, `gen11`, `route10` and `route11`. Produces restoration, ablation and offset results. |
+| `r10_rebuild.py` | Bundled inventories, `gen10`, `route10` and `frame10`. Summarizes forward interventions, wording controls and dose comparisons. |
+| `r11_rebuild.py` | Bundled inventories, `gen11`, `route10` and `route11`. Produces restoration, ablation and offset results. |
 | `r12_rebuild.py` | `math12`, `bar12`, `route10`, `route11`, `linear12`, `exact12` and `flow12`. Summarizes external evaluations, local predictions, recomputation and changes in stability. |
 | [tables/main_table.py](tables/main_table.py) | Reads `route11`, `math12`, `bar12` and `exact12` for each judge plus `r11_effects.csv` and `r12_residual_effects.csv`. Writes `main_table.tex` with the comparison, paired intervals and ablations. |
 | [tables/appendix_tables.py](tables/appendix_tables.py) | Selects rows from `numbers10.tex`, `numbers11.tex` and `numbers12.tex` for the condensed `appendix_tables.tex`. |
@@ -154,7 +173,7 @@ These files document the earlier designs used to choose the layer and define the
 | `r9_patch.py`, `r9_matched.py`, `r9_routes.py` | Test interventions on the first opposing answers, construct matched controls and classify the routes. |
 | `r7_rebuild.py` through `r9_rebuild.py` | Aggregate the corresponding archived scores, calibration and device controls. |
 
-For the reading sampling inventories, the original early scripts take `model phase count start output_stem`. With the reading data and the mismatched split in place, these are the relevant calls for the first three inventories.
+The following commands document how the first three inventories were collected. The published reading panels use the bundled copies directly. New runs write to `results/` and leave `splits/` unchanged.
 
 ```bash
 python r5_confirm.py q3 confirm5 256 0 confirm5_q3_0_256
@@ -163,4 +182,4 @@ python r6_render.py q3 render6 160 0 render6_q3_0_160
 python r7_collect.py q3 panel7 448 0 panel7_q3_0_448
 ```
 
-The fourth inventory comes from `python r8_infer.py gen8 q15`. This historical collection includes an auxiliary SQuAD projection at `data/squad.jsonl`. [r8_data.py](r8_data.py) specifies the required checksum and fields (`id`, `type`, `public.history[0].text`, `public.user_request` and `answers`). The projection and precomputed inventories are outside this source release. If the `gen8_q15` inventory is already available, the later reading panels can use it directly.
+The fourth inventory comes from `python r8_infer.py gen8 q15`. Repeating that development run requires an auxiliary SQuAD projection at `data/squad.jsonl`, described in [r8_data.py](r8_data.py). All 384 rows of [gen8_q15.jsonl](splits/gen8_q15.jsonl) retain their passage digests. Both reading panels can be sampled without that projection.

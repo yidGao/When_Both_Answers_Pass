@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 import csv, re, json
 import numpy as np
+from reading_splits import exclusions
 from r8_eval import MS, read, identity, weights
 from r10_analyze import interval,rat
 DEPTHS={'mid':.5,'main':.75,'late':.875}
@@ -23,9 +24,7 @@ def questions():
     assert identity(a)==identity(b)
     assert len(a)==len({r['digest'] for r in a})==2304
     assert Counter((r['task'],r['label']) for r in a)=={('n',i):384 for i in range(3)}|{('b',i):576 for i in range(2)}
-    past=set()
-    for name in ['patch6_q3_0_256','render6_q3_0_160','panel7_q3_0_448','gen8_q15','gen10_q15']:
-        past.update(r['digest'] for r in read(name))
+    past=exclusions(2)
     assert not past.intersection(r['digest'] for r in a)
     cases=[]; audit=[]
     for i,(x,y) in enumerate(zip(a,b)):
