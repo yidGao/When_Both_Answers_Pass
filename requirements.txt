@@ -1,0 +1,9 @@
+# For score analysis and table generation, NumPy alone is sufficient.
+numpy>=2.0,<3
+
+# For inference, install a CUDA-compatible build of PyTorch for your system.
+torch==2.10.0
+transformers==4.57.3
+accelerate>=1.0,<2
+sentencepiece>=0.2
+protobuf>=4
